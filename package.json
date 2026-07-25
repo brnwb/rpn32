@@ -16,12 +16,12 @@
     "check": "pnpm run format:check && pnpm run lint && pnpm run build && pnpm run test"
   },
   "devDependencies": {
-    "@types/node": "^24.10.1",
-    "oxfmt": "^0.47.0",
-    "oxlint": "^1.62.0",
-    "tsx": "^4.21.0",
+    "@types/node": "^24.13.3",
+    "oxfmt": "^0.60.0",
+    "oxlint": "^1.75.0",
+    "tsx": "^4.23.0",
     "typescript": "^7.0.2",
-    "vitest": "^4.0.14"
+    "vitest": "^4.1.10"
   },
-  "packageManager": "pnpm@11.2.2"
+  "packageManager": "pnpm@11.17.0"
 }
