@@ -190,16 +190,23 @@ This is a pnpm workspace monorepo with the reusable calculator engine separated 
 packages/
   core/                 @brnwb/rpn32-core
     src/
-      calculator.ts     internal mutable machine, Decimal setup, settings, and errors
+      machine.ts        stack, registers, modes, and rollback snapshots
+      numeric.ts        Decimal configuration, constants, and number parsing
+      modes.ts          angle, base, and display settings
+      events.ts         structured calculator output types
+      errors.ts         operation result validation and error handling
       engine.ts         narrow public API and detached, read-only state snapshots
       commands.ts       token grammar, validation, and command dispatch
-      operations.ts     mathematical operations and domain validation
+      operations.ts     operation tables and mathematical functions
+      factorial.ts      integer factorial and Gamma approximation
+      probability.ts    combinations and permutations
       base.ts           36-bit integer parsing, arithmetic, and conversion
       fraction.ts       fraction parsing, approximation, and decomposition
       display.ts        numeric formatting, display rounding, and stack rendering
       index.ts          public core exports
     test/
-      calculator.test.ts
+      *.test.ts         behavior tests grouped by feature
+      support/          shared test helpers
 
   cli/                  @brnwb/rpn32-cli
     src/
