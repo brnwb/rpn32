@@ -1,5 +1,6 @@
-import { Decimal } from "./numeric.js";
-import { BaseMode, RpnError, type BinaryOp, type NumberValue } from "./calculator.js";
+import { BaseMode } from "./modes.js";
+import { RpnError } from "./errors.js";
+import { Decimal, type BinaryOp, type NumberValue } from "./numeric.js";
 
 export const BASE_MIN_INTEGER = new Decimal("-34359738368");
 export const BASE_MAX_INTEGER = new Decimal("34359738367");

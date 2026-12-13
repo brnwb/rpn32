@@ -1,15 +1,13 @@
-import { Decimal } from "./numeric.js";
+import { Decimal, ZERO, type NumberValue } from "./numeric.js";
+import { RpnError } from "./errors.js";
 import {
   BaseMode,
   DEFAULT_FRACTION_DENOMINATOR,
   DISPLAY_SIGNIFICANT_DIGITS,
   DisplayMode,
   MAX_DISPLAY_DECIMAL_PLACES,
-  RpnError,
-  ZERO,
   type DisplaySettings,
-  type NumberValue,
-} from "./calculator.js";
+} from "./modes.js";
 import { baseIntegerFromDecimal, toBaseWord } from "./base.js";
 import { decomposeFraction, reconstructFraction } from "./fraction.js";
 

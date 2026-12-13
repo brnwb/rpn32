@@ -1,15 +1,15 @@
-import { Decimal, INTERNAL_PRECISION } from "./numeric.js";
-import { baseBinaryOp, baseDivide, baseModulo } from "./base.js";
 import {
-  AngleMode,
-  BaseMode,
-  CalculatorMachine,
+  Decimal,
+  INTERNAL_PRECISION,
   PI,
-  RpnError,
   type BinaryOp,
   type PairOp,
   type UnaryOp,
-} from "./calculator.js";
+} from "./numeric.js";
+import { baseBinaryOp, baseDivide, baseModulo } from "./base.js";
+import { AngleMode, BaseMode } from "./modes.js";
+import { RpnError } from "./errors.js";
+import type { CalculatorMachine } from "./machine.js";
 
 const ONE_HUNDRED = new Decimal(100);
 const POUNDS_PER_KILOGRAM = new Decimal("2.20462262184878");

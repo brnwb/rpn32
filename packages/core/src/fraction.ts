@@ -1,5 +1,5 @@
-import { Decimal } from "./numeric.js";
-import { RpnError, ZERO, type NumberValue } from "./calculator.js";
+import { Decimal, ZERO, type NumberValue } from "./numeric.js";
+import { RpnError } from "./errors.js";
 
 const FRACTION_NUMBER_TOKEN = /^([+-]?)(?:(\d+)\.(\d+)\.(\d+)|(\d+)\.\.(\d+))$/;
 

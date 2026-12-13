@@ -1,13 +1,8 @@
-import {
-  AngleMode,
-  BaseMode,
-  CalculatorMachine,
-  type DisplaySettings,
-  type NumberValue,
-  type OutputEvent,
-} from "./calculator.js";
+import { CalculatorMachine } from "./machine.js";
 import { processLine } from "./commands.js";
-import { Decimal } from "./numeric.js";
+import { Decimal, type NumberValue } from "./numeric.js";
+import type { AngleMode, BaseMode, DisplaySettings } from "./modes.js";
+import type { OutputEvent } from "./events.js";
 
 export interface CalculatorState {
   readonly stack: readonly [NumberValue, NumberValue, NumberValue, NumberValue];

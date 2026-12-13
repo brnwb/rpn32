@@ -1,14 +1,7 @@
-import {
-  BaseMode,
-  DisplayMode,
-  AngleMode,
-  E,
-  PI,
-  CalculatorMachine,
-  RpnError,
-  MAX_DISPLAY_DECIMAL_PLACES,
-  parseDecimal,
-} from "./calculator.js";
+import { AngleMode, BaseMode, DisplayMode, MAX_DISPLAY_DECIMAL_PLACES } from "./modes.js";
+import { E, PI, parseDecimal } from "./numeric.js";
+import { RpnError } from "./errors.js";
+import type { CalculatorMachine } from "./machine.js";
 import { parseBaseInteger } from "./base.js";
 import { parseFraction } from "./fraction.js";
 import { roundToDisplay } from "./display.js";

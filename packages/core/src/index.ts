@@ -1,14 +1,6 @@
-export {
-  AngleMode,
-  BaseMode,
-  DisplayMode,
-  RpnError,
-  type DisplaySettings,
-  type NumberValue,
-  type EmptyVariablesOutput,
-  type OutputEvent,
-  type ShowOutput,
-  type VariableOutput,
-} from "./calculator.js";
+export { AngleMode, BaseMode, DisplayMode, type DisplaySettings } from "./modes.js";
+export { RpnError } from "./errors.js";
+export type { NumberValue } from "./numeric.js";
+export type { EmptyVariablesOutput, OutputEvent, ShowOutput, VariableOutput } from "./events.js";
 export { RpnCalculator, type CalculatorState, type ExecutionResult } from "./engine.js";
 export { formatNumber, formatStack } from "./display.js";

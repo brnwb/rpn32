@@ -1,48 +1,17 @@
-import { Decimal } from "./numeric.js";
+import { evaluateOperation, RpnError } from "./errors.js";
+import type { OutputEvent } from "./events.js";
+import {
+  AngleMode,
+  BaseMode,
+  DisplayMode,
+  DEFAULT_FRACTION_DENOMINATOR,
+  MAX_DISPLAY_DECIMAL_PLACES,
+  MAX_FRACTION_DENOMINATOR,
+  type DisplaySettings,
+} from "./modes.js";
+import { PI, ZERO, type NumberValue, type UnaryOp, type BinaryOp, type PairOp } from "./numeric.js";
 
-export const DISPLAY_SIGNIFICANT_DIGITS = 12;
-export const MAX_DISPLAY_DECIMAL_PLACES = DISPLAY_SIGNIFICANT_DIGITS - 1;
-export const DEFAULT_FRACTION_DENOMINATOR = 4095;
-export const MAX_FRACTION_DENOMINATOR = 4095;
-
-export type NumberValue = Decimal;
-export type RpnStack = [NumberValue, NumberValue, NumberValue, NumberValue];
-export type UnaryOp = (x: NumberValue) => NumberValue;
-export type BinaryOp = (a: NumberValue, b: NumberValue) => NumberValue;
-export type PairOp = (y: NumberValue, x: NumberValue) => [NumberValue, NumberValue];
-
-export const PI = new Decimal("3.14159265358979");
-export const E = new Decimal("2.71828182845905");
-export const ZERO = new Decimal(0);
-
-export enum DisplayMode {
-  All = "all",
-  Fix = "fix",
-  Sci = "sci",
-  Eng = "eng",
-}
-
-export enum AngleMode {
-  Deg = "deg",
-  Rad = "rad",
-  Grad = "grad",
-}
-
-export enum BaseMode {
-  Dec = "dec",
-  Hex = "hex",
-  Oct = "oct",
-  Bin = "bin",
-}
-
-export interface DisplaySettings {
-  mode: DisplayMode;
-  digits: number;
-  fraction: {
-    enabled: boolean;
-    maxDenominator: number;
-  };
-}
+type RpnStack = [NumberValue, NumberValue, NumberValue, NumberValue];
 
 interface CalculatorSnapshot {
   stack: RpnStack;
@@ -54,44 +23,6 @@ interface CalculatorSnapshot {
   baseMode: BaseMode;
   variables: Map<string, NumberValue>;
 }
-
-export class RpnError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "RpnError";
-  }
-}
-
-const DECIMAL_NUMBER_TOKEN = /^[+-]?(?:(?:\d+(?:\.\d*)?)|(?:\.\d+))(?:e[+-]?\d+)?$/i;
-
-export function parseDecimal(token: string): NumberValue | undefined {
-  if (!DECIMAL_NUMBER_TOKEN.test(token)) return undefined;
-
-  try {
-    const value = new Decimal(token);
-    return value.isFinite() ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export interface VariableOutput {
-  readonly type: "variable";
-  readonly name: string;
-  readonly value: NumberValue;
-}
-
-export interface EmptyVariablesOutput {
-  readonly type: "empty-variables";
-}
-
-export interface ShowOutput {
-  readonly type: "show";
-  readonly value: NumberValue;
-  readonly baseMode: BaseMode;
-}
-
-export type OutputEvent = VariableOutput | EmptyVariablesOutput | ShowOutput;
 
 /** Mutable command target. Internal to the package; not exported from the package root. */
 export class CalculatorMachine {
@@ -323,15 +254,7 @@ export class CalculatorMachine {
 
   applyPair(op: PairOp): void {
     this.lastX = this.x;
-    let result: [NumberValue, NumberValue];
-    try {
-      result = op(this.y, this.x);
-    } catch (error) {
-      throw normalizeMathError(error);
-    }
-    const [y, x] = result;
-    if (!y.isFinite()) throw new RpnError(nonFiniteResultMessage(y));
-    if (!x.isFinite()) throw new RpnError(nonFiniteResultMessage(x));
+    const [y, x] = evaluateOperation(() => op(this.y, this.x));
     this.stack[2] = y;
     this.stack[3] = x;
     this.liftEnabled = true;
@@ -381,29 +304,4 @@ function sortVariableNames(names: string[]): string[] {
     if (right === "i") return -1;
     return left.localeCompare(right);
   });
-}
-
-function nonFiniteResultMessage(result: NumberValue): string {
-  if (!result.isNaN()) return "invalid operation (overflow)";
-  return "invalid operation";
-}
-
-function evaluateOperation(op: () => NumberValue): NumberValue {
-  let result: NumberValue;
-  try {
-    result = op();
-  } catch (error) {
-    throw normalizeMathError(error);
-  }
-  if (!result.isFinite()) throw new RpnError(nonFiniteResultMessage(result));
-  return result;
-}
-
-function normalizeMathError(error: unknown): unknown {
-  if (error instanceof RpnError) return error;
-  if (error instanceof Error && error.message.startsWith("[DecimalError] ")) {
-    const message = error.message.slice("[DecimalError] ".length);
-    return new RpnError(`invalid operation (${message.toLowerCase()})`);
-  }
-  return error;
 }
