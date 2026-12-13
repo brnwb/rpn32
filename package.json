@@ -13,7 +13,8 @@
     "format:check": "oxfmt --check .",
     "lint": "oxlint .",
     "test": "pnpm run build && vitest --run",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run test"
+    "check": "pnpm run format:check && pnpm run lint && pnpm run test",
+    "audit:security": "pnpm audit && node scripts/audit-decimal.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

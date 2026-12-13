@@ -5,33 +5,38 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   github-release:
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - name: Extract changelog notes
+      - name: Validate release tag and extract changelog notes
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-
-          awk \
-            "/^## \\[${VERSION}\\]/ { found=1; next } /^## \\[/ && found { exit } found { print }" \
-            CHANGELOG.md > /tmp/release-notes.md
-
-          if [ ! -s /tmp/release-notes.md ]; then
-            echo "Release ${GITHUB_REF_NAME}" > /tmp/release-notes.md
-          fi
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          for manifest in package.json packages/{core,cli}/package.json; do
+            jq -e --arg v "$version" '.version == $v' "$manifest"
+          done
+          awk -v heading="[$version]" '
+            /^## / && found { exit }
+            $1 == "##" && $2 == heading { found=1; next }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
+          gh release create "$GITHUB_REF_NAME" \
             --verify-tag \
-            --title "${GITHUB_REF_NAME}" \
-            --notes-file /tmp/release-notes.md
+            --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
