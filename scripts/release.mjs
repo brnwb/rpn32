@@ -8,19 +8,13 @@
  *   node scripts/release.mjs <x.y.z> --dry-run
  *   node scripts/release.mjs <x.y.z> --yes
  *
- * Steps:
- * 1. Check for uncommitted changes
- * 2. Bump or set package versions
- * 3. Update CHANGELOG.md: [Unreleased] -> [version] - date
- * 4. Commit and tag
- * 5. Publish to npm
- * 6. Add new [Unreleased] section to CHANGELOG.md
- * 7. Commit
- * 8. Push main and tag
+ * Live releases push the version commit and wait for its CI before publishing.
+ * To resume after a failed gate, use the exact prepared version with --yes.
  */
 
-import { execSync } from "child_process";
-import { readFileSync, writeFileSync } from "fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { waitForCI } from "./release-gate.mjs";
 
 const args = process.argv.slice(2);
 const options = new Set(args.filter((arg) => arg.startsWith("--")));
@@ -66,16 +60,29 @@ function printUsage() {
   console.error("Usage: node scripts/release.mjs <major|minor|patch|x.y.z> <--dry-run|--yes>");
 }
 
-function run(cmd, { capture = false } = {}) {
-  console.log(`$ ${cmd}`);
-  try {
-    return execSync(cmd, {
-      encoding: "utf-8",
-      stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
-    });
-  } catch {
-    console.error(`Command failed: ${cmd}`);
-    process.exit(1);
+function run(command, ...args) {
+  console.log("$", command, ...args);
+  execFileSync(command, args, { stdio: "inherit" });
+}
+
+function read(command, ...args) {
+  return execFileSync(command, args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  }).trim();
+}
+
+function github(path) {
+  return JSON.parse(read("gh", "api", "--hostname", "github.com", `repos/brnwb/rpn32/${path}`));
+}
+
+function verifyMain(sha) {
+  if (read("git", "status", "--porcelain") || read("git", "branch", "--show-current") !== "main") {
+    throw new Error("Release requires a clean main branch");
+  }
+  run("git", "fetch", "origin", "main");
+  if (read("git", "rev-parse", "HEAD") !== sha || read("git", "rev-parse", "origin/main") !== sha) {
+    throw new Error("Local or remote main changed. Inspect the release commit before continuing.");
   }
 }
 
@@ -98,14 +105,6 @@ function compareVersions(a, b) {
   return 0;
 }
 
-function shellQuote(value) {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
-function restoreReleaseFiles() {
-  run(`git restore -- ${RELEASE_EDITED_FILES.map(shellQuote).join(" ")}`);
-}
-
 function bumpVersion(version, bump) {
   const [major, minor, patch] = version.split(".").map(Number);
   if (bump === "major") return `${major + 1}.0.0`;
@@ -113,24 +112,13 @@ function bumpVersion(version, bump) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-function bumpOrSetVersion(target) {
-  const currentVersion = getVersion();
-  const version = BUMP_TYPES.has(target) ? bumpVersion(currentVersion, target) : target;
-
-  if (compareVersions(version, currentVersion) <= 0) {
-    console.error(
-      `Error: release version ${version} must be greater than current version ${currentVersion}.`,
-    );
-    process.exit(1);
-  }
-
+function prepareVersion(version) {
+  updateChangelogForRelease(version);
   for (const path of PACKAGE_JSONS) {
     const pkg = JSON.parse(readFileSync(path, "utf-8"));
     pkg.version = version;
     writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`);
   }
-
-  return version;
 }
 
 function updateChangelogForRelease(version) {
@@ -138,120 +126,75 @@ function updateChangelogForRelease(version) {
   const content = readFileSync("CHANGELOG.md", "utf-8");
   const match = content.match(/^# Changelog\n\n## Unreleased\n\n([\s\S]*?)(?=\n## )/);
 
-  if (!match) {
-    console.error("Error: could not find CHANGELOG.md Unreleased section.");
-    process.exit(1);
-  }
-
-  const releaseNotes = match[1].trim();
-  if (!releaseNotes) {
-    console.error(
-      "Error: CHANGELOG.md Unreleased section is empty. Add release notes before releasing.",
-    );
-    process.exit(1);
-  }
+  const releaseNotes = match?.[1].trim();
+  if (!releaseNotes)
+    throw new Error("Add release notes under CHANGELOG.md Unreleased before releasing");
 
   const updated = content.replace(
     match[0].trimEnd(),
-    `# Changelog\n\n## [${version}] - ${date}\n\n${releaseNotes}`,
+    () => `# Changelog\n\n## Unreleased\n\n## [${version}] - ${date}\n\n${releaseNotes}`,
   );
   writeFileSync("CHANGELOG.md", updated);
 }
 
-function addUnreleasedSection() {
-  const content = readFileSync("CHANGELOG.md", "utf-8");
-  const updated = content.replace(/^(# Changelog\n\n)/, "$1## Unreleased\n\n");
-  writeFileSync("CHANGELOG.md", updated);
-}
-
-// Main flow
-console.log("\n=== Release Script ===\n");
-console.log(DRY_RUN ? "Mode: dry run\n" : "Mode: publish\n");
-
-// 1. Check for uncommitted changes
-console.log("Checking for uncommitted changes...");
-const status = run("git status --porcelain", { capture: true });
-if (status?.trim()) {
-  console.error("Error: Uncommitted changes detected. Commit or stash first.");
-  console.error(status);
-  process.exit(1);
-}
-console.log("  Working directory clean\n");
-
-console.log("Checking branch...");
-const branch = run("git branch --show-current", { capture: true }).trim();
-if (branch !== "main") {
-  console.error(`Error: release must run from main. Current branch: ${branch || "detached HEAD"}.`);
-  process.exit(1);
-}
-run("git fetch origin main");
-if (
-  run("git rev-parse HEAD", { capture: true }).trim() !==
-  run("git rev-parse origin/main", { capture: true }).trim()
-) {
-  console.error("Error: local main is not up to date with origin/main. Run git pull first.");
-  process.exit(1);
-}
-console.log("  main is up to date\n");
-
-console.log("Checking npm authentication...");
-run("pnpm whoami");
-console.log();
-
-// 2. Bump or set version
-const version = bumpOrSetVersion(RELEASE_TARGET);
+const current = getVersion();
+const version = BUMP_TYPES.has(RELEASE_TARGET)
+  ? bumpVersion(current, RELEASE_TARGET)
+  : RELEASE_TARGET;
 const tag = `v${version}`;
-if (run(`git tag --list ${shellQuote(tag)}`, { capture: true }).trim()) {
-  console.error(`Error: tag ${tag} already exists.`);
-  process.exit(1);
+const prepared = version === current;
+const publishArgs = ["publish", "-r", "--access", "public", "--publish-branch", "main"];
+const original = read("git", "rev-parse", "HEAD");
+verifyMain(original);
+if (!prepared && compareVersions(version, current) <= 0) throw new Error("Version must increase");
+if (
+  read("git", "tag", "--list", tag) ||
+  read("git", "ls-remote", "--tags", "origin", `refs/tags/${tag}`)
+) {
+  throw new Error(`Tag ${tag} already exists`);
 }
-console.log(`  New version: ${version}\n`);
-
-// 3. Update changelog
-console.log("Updating CHANGELOG.md...");
-updateChangelogForRelease(version);
-console.log();
-
-console.log("Validating release...");
-run("pnpm install --lockfile-only");
-run("pnpm run check");
-run("pnpm publish -r --access public --publish-branch main --dry-run --no-git-checks");
-console.log();
+if (prepared) {
+  for (const path of PACKAGE_JSONS) {
+    if (JSON.parse(readFileSync(path, "utf8")).version !== version)
+      throw new Error(`Version mismatch in ${path}`);
+  }
+  if (
+    !readFileSync("CHANGELOG.md", "utf8").startsWith(
+      `# Changelog\n\n## Unreleased\n\n## [${version}] - `,
+    )
+  ) {
+    throw new Error("Expected a prepared changelog with no pending changes");
+  }
+}
+run("pnpm", "whoami");
+if (!DRY_RUN) github("actions/workflows/ci.yml");
+try {
+  if (!prepared) {
+    prepareVersion(version);
+    run("pnpm", "install", "--lockfile-only");
+  }
+  run("pnpm", "install", "--frozen-lockfile");
+  run("pnpm", "run", "audit:security");
+  run("pnpm", "run", "check");
+  run("pnpm", ...publishArgs, "--dry-run", "--no-git-checks");
+} finally {
+  if (DRY_RUN && !prepared) run("git", "restore", "--", ...RELEASE_EDITED_FILES);
+}
 
 if (DRY_RUN) {
-  console.log("Dry run complete. Restoring release file changes...");
-  restoreReleaseFiles();
   console.log(`=== Dry run for ${tag} succeeded ===`);
-  process.exit(0);
+} else {
+  if (!prepared) {
+    run("git", "add", "--", ...RELEASE_EDITED_FILES);
+    run("git", "commit", "-m", `Release ${version}`);
+  }
+  const sha = read("git", "rev-parse", "HEAD");
+  run("git", "push", "origin", `${sha}:refs/heads/main`);
+  console.log(`Waiting for CI on ${sha} before publishing ${tag}...`);
+  await waitForCI(sha, github);
+  verifyMain(sha);
+  run("pnpm", ...publishArgs);
+  run("git", "tag", tag, sha);
+  run("git", "push", "origin", `refs/tags/${tag}`);
+  console.log(`=== Released ${tag} ===`);
 }
-
-// 4. Commit and tag
-console.log("Committing and tagging...");
-run(`git add -- ${RELEASE_EDITED_FILES.map(shellQuote).join(" ")}`);
-run(`git commit -m ${shellQuote(`Release ${version}`)}`);
-run(`git tag ${shellQuote(tag)}`);
-console.log();
-
-// 5. Publish
-console.log("Publishing to npm...");
-run("pnpm publish -r --access public --publish-branch main");
-console.log();
-
-// 6. Add new Unreleased section
-console.log("Adding Unreleased section for next cycle...");
-addUnreleasedSection();
-console.log();
-
-// 7. Commit
-console.log("Committing changelog updates...");
-run("git add -- CHANGELOG.md");
-run('git commit -m "Add Unreleased section for next cycle"');
-console.log();
-
-// 8. Push
-console.log("Pushing to remote...");
-run("git push origin main");
-run(`git push origin ${shellQuote(tag)}`);
-console.log();
-
-console.log(`=== Released ${tag} ===`);
