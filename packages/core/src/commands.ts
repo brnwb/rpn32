@@ -47,6 +47,7 @@ export function processLine(calc: CalculatorMachine, line: string): void {
         processToken(calc, command.token);
         break;
     }
+    if (calc.outputs.length > 1024) throw new RpnError("expression exceeds 1024 outputs");
   }
 }
 

@@ -13,15 +13,16 @@
     "format:check": "oxfmt --check .",
     "lint": "oxlint .",
     "test": "pnpm run build && vitest --run",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run test"
+    "check": "pnpm run format:check && pnpm run lint && pnpm run test",
+    "audit:security": "pnpm audit && node scripts/audit-decimal.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
-    "oxfmt": "^0.60.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.75.0",
     "tsx": "^4.23.0",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   },
   "packageManager": "pnpm@12.29.0"
 }

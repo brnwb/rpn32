@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 
@@ -85,6 +85,16 @@ describe("rpn32 CLI", () => {
       stderr:
         "error: expression must be provided as a single quoted argument\nusage: rpn32 '3 2 +'\n",
     });
+  });
+
+  test("rejects oversized piped input before evaluation", () => {
+    const result = spawnSync(process.execPath, ["packages/cli/dist/cli.js"], {
+      input: "1".padEnd(65537),
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("expression exceeds 65536 characters");
+    expect(result.stdout).toBe("");
   });
 
   test("evaluates piped stdin", async () => {

@@ -6,10 +6,14 @@ import {
   DISPLAY_SIGNIFICANT_DIGITS,
   DisplayMode,
   MAX_DISPLAY_DECIMAL_PLACES,
+  MAX_FRACTION_DENOMINATOR,
   type DisplaySettings,
 } from "./modes.js";
 import { baseIntegerFromDecimal, toBaseWord } from "./base.js";
 import { decomposeFraction, reconstructFraction } from "./fraction.js";
+
+// Beyond the HP exponent range, avoid expanding a compact exponent into a huge integer.
+const MAX_FRACTION_EXPONENT = 499;
 
 export function formatNumber(
   value: NumberValue,
@@ -23,9 +27,25 @@ export function formatNumber(
   value = new Decimal(value);
   if (baseMode !== BaseMode.Dec) return formatBaseInteger(value, baseMode);
   if (display.fraction.enabled) {
-    return formatFraction(value, display.fraction.maxDenominator);
+    const limit = display.fraction.maxDenominator;
+    if (!Number.isInteger(limit) || limit < 1 || limit > MAX_FRACTION_DENOMINATOR) {
+      throw new RpnError(
+        `fraction denominator must be an integer from 1 to ${MAX_FRACTION_DENOMINATOR}`,
+      );
+    }
+    if (value.e > MAX_FRACTION_EXPONENT) return formatAll(value);
+    return formatFraction(value, limit);
   }
 
+  if (
+    !Number.isInteger(display.digits) ||
+    display.digits < 0 ||
+    display.digits > MAX_DISPLAY_DECIMAL_PLACES
+  ) {
+    throw new RpnError(
+      `display digit count must be an integer from 0 to ${MAX_DISPLAY_DECIMAL_PLACES}`,
+    );
+  }
   if (display.mode === DisplayMode.Fix) return formatFixed(value, display.digits);
   if (display.mode === DisplayMode.Sci) return formatScientific(value, display.digits);
   if (display.mode === DisplayMode.Eng) return formatEngineering(value, display.digits);
@@ -85,6 +105,10 @@ function fixedWouldExceedDisplay(value: NumberValue, digits: number): boolean {
 
 export function roundToDisplay(value: NumberValue, display: DisplaySettings): NumberValue {
   if (display.fraction.enabled) {
+    if (value.e > MAX_FRACTION_EXPONENT) {
+      if (value.isInteger()) return value;
+      throw new RpnError("value too large for fraction rounding");
+    }
     return reconstructFraction(decomposeFraction(value, display.fraction.maxDenominator));
   }
   switch (display.mode) {

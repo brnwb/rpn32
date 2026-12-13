@@ -4,6 +4,10 @@ import { DisplayMode, MAX_DISPLAY_DECIMAL_PLACES } from "./modes.js";
 export const arithmeticOperators = ["+", "-", "*", "/"] as const;
 export type ArithmeticOperator = (typeof arithmeticOperators)[number];
 
+export const MAX_EXPRESSION_LENGTH = 65_536;
+const MAX_TOKENS = 1024;
+const MAX_TOKEN_LENGTH = 1024;
+
 type Command =
   | { kind: "display"; mode: DisplayMode; digits: number }
   | { kind: "frac"; denominator?: number }
@@ -14,7 +18,14 @@ type Command =
 
 // Parse incrementally so an earlier execution error takes precedence over later syntax errors.
 export function* parseCommands(line: string): Generator<Command> {
+  if (line.length > MAX_EXPRESSION_LENGTH) {
+    throw new RpnError(`expression exceeds ${MAX_EXPRESSION_LENGTH} characters`);
+  }
   const tokens = line.split(/\s+/).filter(Boolean);
+  if (tokens.length > MAX_TOKENS) throw new RpnError(`expression exceeds ${MAX_TOKENS} tokens`);
+  if (tokens.some((token) => token.length > MAX_TOKEN_LENGTH)) {
+    throw new RpnError(`token exceeds ${MAX_TOKEN_LENGTH} characters`);
+  }
   let i = 0;
   while (i < tokens.length) {
     const token = tokens[i++].toLowerCase();

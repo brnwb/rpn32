@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { MAX_EXPRESSION_LENGTH, RpnError } from "@brnwb/rpn32-core";
 import { readFileSync } from "node:fs";
 import { argv, stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline";
@@ -84,6 +85,9 @@ async function readStdin(): Promise<string> {
   input.setEncoding("utf8");
   let contents = "";
   for await (const chunk of input) {
+    if (contents.length + chunk.length > MAX_EXPRESSION_LENGTH) {
+      throw new RpnError(`expression exceeds ${MAX_EXPRESSION_LENGTH} characters`);
+    }
     contents += chunk;
   }
   return contents;

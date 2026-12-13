@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Security
+
+- Updated development dependencies and added weekly checks for dependency advisories, including the vendored decimal.js library.
+- Pinned workflow actions, reduced token permissions, and made npm publication wait for CI on the exact release commit.
+- Bounded expression input, output events, and display settings. Fraction display now uses scientific notation for values above the HP exponent range.
+
 ## [0.5.2] - 2026-12-13
 
 ### Changed

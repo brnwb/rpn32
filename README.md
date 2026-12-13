@@ -232,3 +232,17 @@ pnpm run format:check  # check formatting with oxfmt
 pnpm run lint          # lint with oxlint
 pnpm run check         # format check, lint, build, and test
 ```
+
+## Resource limits
+
+The CLI and core accept up to 65,536 UTF-16 code units per expression, 1,024 tokens, 1,024 code units per token, and 1,024 output events. Exceeding a limit raises `RpnError` and rolls back the expression. Piped input is checked while reading. Interactive input is checked when submitted. Public display settings accept 0–11 decimal places and fraction denominators of 1–4095. The `frac 0` command still restores the default denominator.
+
+Fraction display falls back to scientific notation above exponent 499. Fraction rounding leaves larger integers unchanged and rejects larger nonintegers. Applications accepting untrusted input should also limit request rates and isolate synchronous work in a worker with a timeout.
+
+## Security and releases
+
+Run `pnpm run audit:security` to check the lockfile and vendored decimal.js against npm advisories. CI runs this on Node 24 and weekly. Keep the required job names in `scripts/release-gate.mjs` aligned with the CI matrix and GitHub rules.
+
+From a clean, up-to-date `main`, with npm and GitHub CLI authenticated, rehearse with `node scripts/release.mjs patch --dry-run`. To publish, the owner runs `node scripts/release.mjs patch --yes`. This pushes the version commit to main, waits up to 15 minutes for both GitHub CI jobs on that commit, rechecks main, publishes the packages, then tags the verified commit. Other contributors must use pull requests.
+
+If interrupted, inspect the remote commit, CI, tags and both npm versions before retrying. If the prepared commit is on main with no tag and neither package published, resume with the exact version, for example `node scripts/release.mjs 0.5.3 --yes`. If only one package published, verify its contents and publish only the missing package from the same checked commit. If both published, verify both downloads and push only the missing version tag for that commit. Never move an existing release tag.
