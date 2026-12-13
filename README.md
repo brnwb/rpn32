@@ -196,8 +196,9 @@ packages/
       events.ts         structured calculator output types
       errors.ts         operation result validation and error handling
       engine.ts         narrow public API and detached, read-only state snapshots
-      commands.ts       token grammar, validation, and command dispatch
-      operations.ts     operation tables and mathematical functions
+      parser.ts         command grammar and argument validation
+      commands.ts       mode-aware number entry and command dispatch
+      operations.ts     math command registry, aliases, mode restrictions, and functions
       factorial.ts      integer factorial and Gamma approximation
       probability.ts    combinations and permutations
       base.ts           36-bit integer parsing, arithmetic, and conversion

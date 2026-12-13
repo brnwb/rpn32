@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Separated command parsing from execution and grouped math commands with their aliases and base-mode restrictions.
 - Separated calculator state, shared definitions, and factorial and probability algorithms into focused modules. Grouped core tests by feature. The public API is unchanged.
 - Updated pnpm to 11.17.0 and bumped dev dependencies: oxfmt 0.60.0, oxlint 1.75.0, tsx 4.23.1, vitest 4.1.10, and `@types/node` 24.13.3. Pinned `vite` to 8.1.5 via a workspace override to resolve the esbuild and vite transitive security advisories.
 

@@ -1,16 +1,11 @@
-import {
-  Decimal,
-  INTERNAL_PRECISION,
-  PI,
-  type BinaryOp,
-  type PairOp,
-  type UnaryOp,
-} from "./numeric.js";
+import { Decimal, INTERNAL_PRECISION, PI, type BinaryOp, type PairOp } from "./numeric.js";
 import { baseBinaryOp, baseDivide, baseModulo } from "./base.js";
 import { AngleMode, BaseMode } from "./modes.js";
 import { RpnError } from "./errors.js";
 import { factorial } from "./factorial.js";
 import { combinations, permutations } from "./probability.js";
+import { roundToDisplay } from "./display.js";
+import { arithmeticOperators, type ArithmeticOperator } from "./parser.js";
 import type { CalculatorMachine } from "./machine.js";
 
 const ONE_HUNDRED = new Decimal(100);
@@ -18,118 +13,14 @@ const POUNDS_PER_KILOGRAM = new Decimal("2.20462262184878");
 const CENTIMETERS_PER_INCH = new Decimal("2.54");
 const LITERS_PER_GALLON = new Decimal("3.785411784");
 
-export function binaryOperations(calc: CalculatorMachine): ReadonlyMap<string, BinaryOp> {
-  const entries: [string, BinaryOp][] =
-    calc.baseMode === BaseMode.Dec
-      ? [
-          ["+", (a, b) => a.plus(b)],
-          ["-", (a, b) => a.minus(b)],
-          ["*", (a, b) => a.times(b)],
-          ["/", divide],
-          ["^", power],
-          ["pow", power],
-          ["xroot", xthRoot],
-          ["mod", modulo],
-        ]
-      : [
-          ["+", baseBinaryOp((a, b) => a + b)],
-          ["-", baseBinaryOp((a, b) => a - b)],
-          ["*", baseBinaryOp((a, b) => a * b)],
-          ["/", baseDivide],
-          ["mod", baseModulo],
-        ];
-  const probabilityOperand = (value: Decimal): Decimal =>
-    calc.baseMode === BaseMode.Dec ? value : value.trunc();
-  return new Map([
-    ...entries,
-    ["ncr", (n, r) => combinations(probabilityOperand(n), probabilityOperand(r))],
-    ["npr", (n, r) => permutations(probabilityOperand(n), probabilityOperand(r))],
-  ]);
-}
+const percent: BinaryOp = (y, x) => y.times(x).div(ONE_HUNDRED);
 
-export function unaryOperations(calc: CalculatorMachine): ReadonlyMap<string, UnaryOp> {
-  return new Map<string, UnaryOp>([
-    ["sqrt", sqrt],
-    ["sq", (x) => x.times(x)],
-    ["!", factorial],
-    ["fact", factorial],
-    ["sin", (x) => exactTrig(calc, x, "sin") ?? Decimal.sin(calc.toRadians(x))],
-    ["cos", (x) => exactTrig(calc, x, "cos") ?? Decimal.cos(calc.toRadians(x))],
-    ["tan", (x) => exactTrig(calc, x, "tan") ?? Decimal.tan(calc.toRadians(x))],
-    ["asin", (x) => calc.fromRadians(inverseTrig(x, (value) => Decimal.asin(value)))],
-    ["acos", (x) => calc.fromRadians(inverseTrig(x, (value) => Decimal.acos(value)))],
-    ["atan", (x) => calc.fromRadians(Decimal.atan(x))],
-    ["sinh", (x) => Decimal.sinh(x)],
-    ["cosh", (x) => Decimal.cosh(x)],
-    ["tanh", (x) => Decimal.tanh(x)],
-    ["asinh", (x) => Decimal.asinh(x)],
-    [
-      "acosh",
-      (x) => {
-        if (x.lt(1)) throw new RpnError("invalid operation (hyperbolic domain error)");
-        return Decimal.acosh(x);
-      },
-    ],
-    [
-      "atanh",
-      (x) => {
-        if (x.lte(-1) || x.gte(1))
-          throw new RpnError("invalid operation (hyperbolic domain error)");
-        return Decimal.atanh(x);
-      },
-    ],
-    [
-      "ln",
-      (x) => {
-        if (x.lte(0)) throw new RpnError("invalid operation (logarithm domain error)");
-        return Decimal.ln(x);
-      },
-    ],
-    [
-      "log",
-      (x) => {
-        if (x.lte(0)) throw new RpnError("invalid operation (logarithm domain error)");
-        return Decimal.log10(x);
-      },
-    ],
-    ["exp", (x) => Decimal.exp(x)],
-    ["10^x", (x) => Decimal.pow(10, x)],
-    ["alog", (x) => Decimal.pow(10, x)],
-    ["abs", (x) => x.abs()],
-    ["int", (x) => x.trunc()],
-    ["fpart", (x) => x.minus(x.trunc())],
-    ["floor", (x) => x.floor()],
-    ["ceil", (x) => x.ceil()],
-    [
-      "1/x",
-      (x) => {
-        if (x.isZero()) throw new RpnError("invalid operation (divide by zero)");
-        return new Decimal(1).div(x);
-      },
-    ],
-    [">hms", decimalToHms],
-    [">hr", hmsToDecimal],
-    [">rad", (x) => x.times(PI).div(180)],
-    [">deg", (x) => x.times(180).div(PI)],
-    [">kg", (x) => x.div(POUNDS_PER_KILOGRAM)],
-    [">lb", (x) => x.times(POUNDS_PER_KILOGRAM)],
-    [">c", (x) => x.minus(32).times(5).div(9)],
-    [">f", (x) => x.times(9).div(5).plus(32)],
-    [">cm", (x) => x.times(CENTIMETERS_PER_INCH)],
-    [">in", (x) => x.div(CENTIMETERS_PER_INCH)],
-    [">l", (x) => x.times(LITERS_PER_GALLON)],
-    [">gal", (x) => x.div(LITERS_PER_GALLON)],
-  ]);
-}
-
-export const percent: BinaryOp = (y, x) => y.times(x).div(ONE_HUNDRED);
-
-export const percentChange: BinaryOp = (y, x) => {
+const percentChange: BinaryOp = (y, x) => {
   if (y.isZero()) throw new RpnError("invalid operation (percent change requires a nonzero base)");
   return x.minus(y).times(ONE_HUNDRED).div(y);
 };
 
-export function rectangularToPolar(calc: CalculatorMachine): PairOp {
+function rectangularToPolar(calc: CalculatorMachine): PairOp {
   return (y, x) => {
     const radius = x.times(x).plus(y.times(y)).sqrt();
     const angle = calc.fromRadians(Decimal.atan2(y, x));
@@ -137,13 +28,137 @@ export function rectangularToPolar(calc: CalculatorMachine): PairOp {
   };
 }
 
-export function polarToRectangular(calc: CalculatorMachine): PairOp {
+function polarToRectangular(calc: CalculatorMachine): PairOp {
   return (angle, radius) => {
     const radians = calc.toRadians(angle);
     const sine = exactTrig(calc, angle, "sin") ?? Decimal.sin(radians);
     const cosine = exactTrig(calc, angle, "cos") ?? Decimal.cos(radians);
     return [radius.times(sine), radius.times(cosine)];
   };
+}
+
+type Handler = (calc: CalculatorMachine) => void;
+type Availability = "all" | "decimal";
+
+const arithmetic: Record<ArithmeticOperator, { decimal: BinaryOp; integer: BinaryOp }> = {
+  "+": { decimal: (a, b) => a.plus(b), integer: baseBinaryOp((a, b) => a + b) },
+  "-": { decimal: (a, b) => a.minus(b), integer: baseBinaryOp((a, b) => a - b) },
+  "*": { decimal: (a, b) => a.times(b), integer: baseBinaryOp((a, b) => a * b) },
+  "/": { decimal: divide, integer: baseDivide },
+};
+
+export function selectArithmetic(mode: BaseMode, operator: ArithmeticOperator): BinaryOp {
+  return mode === BaseMode.Dec ? arithmetic[operator].decimal : arithmetic[operator].integer;
+}
+
+const handlers = new Map<string, { handler: Handler; availability: Availability }>();
+
+function register(names: string[], handler: Handler, availability: Availability = "all"): void {
+  for (const name of names) {
+    if (handlers.has(name)) throw new Error(`duplicate operation: ${name}`);
+    handlers.set(name, { handler, availability });
+  }
+}
+
+function unary(
+  names: string[],
+  op: (x: Decimal, calc: CalculatorMachine) => Decimal,
+  availability: Availability = "all",
+): void {
+  register(names, (calc) => calc.applyUnary((x) => op(x, calc)), availability);
+}
+
+for (const name of arithmeticOperators) {
+  register([name], (calc) => calc.applyBinary(selectArithmetic(calc.baseMode, name)));
+}
+register(["mod"], (calc) => calc.applyBinary(calc.baseMode === BaseMode.Dec ? modulo : baseModulo));
+register(["^", "pow"], (calc) => calc.applyBinary(power), "decimal");
+register(["xroot"], (calc) => calc.applyBinary(xthRoot), "decimal");
+register(["ncr"], (calc) =>
+  calc.applyBinary(
+    calc.baseMode === BaseMode.Dec ? combinations : (n, r) => combinations(n.trunc(), r.trunc()),
+  ),
+);
+register(["npr"], (calc) =>
+  calc.applyBinary(
+    calc.baseMode === BaseMode.Dec ? permutations : (n, r) => permutations(n.trunc(), r.trunc()),
+  ),
+);
+register(["%", "pct"], (calc) => calc.applyBinaryPreservingY(percent));
+register(["%chg", "pctchg"], (calc) => calc.applyBinaryPreservingY(percentChange));
+register(["r>p"], (calc) => calc.applyPair(rectangularToPolar(calc)));
+register(["p>r"], (calc) => calc.applyPair(polarToRectangular(calc)));
+
+unary(["rnd", "round"], (x, calc) => roundToDisplay(x, calc.display));
+unary(["sqrt"], sqrt, "decimal");
+unary(["sq"], (x) => x.times(x));
+unary(["!", "fact"], factorial);
+unary(["sin"], (x, calc) => exactTrig(calc, x, "sin") ?? Decimal.sin(calc.toRadians(x)));
+unary(["cos"], (x, calc) => exactTrig(calc, x, "cos") ?? Decimal.cos(calc.toRadians(x)));
+unary(["tan"], (x, calc) => exactTrig(calc, x, "tan") ?? Decimal.tan(calc.toRadians(x)));
+unary(["asin"], (x, calc) => calc.fromRadians(inverseTrig(x, (value) => Decimal.asin(value))));
+unary(["acos"], (x, calc) => calc.fromRadians(inverseTrig(x, (value) => Decimal.acos(value))));
+unary(["atan"], (x, calc) => calc.fromRadians(Decimal.atan(x)));
+unary(["sinh"], (x) => Decimal.sinh(x));
+unary(["cosh"], (x) => Decimal.cosh(x));
+unary(["tanh"], (x) => Decimal.tanh(x));
+unary(["asinh"], (x) => Decimal.asinh(x));
+unary(["acosh"], (x) => {
+  if (x.lt(1)) throw new RpnError("invalid operation (hyperbolic domain error)");
+  return Decimal.acosh(x);
+});
+unary(["atanh"], (x) => {
+  if (x.lte(-1) || x.gte(1)) throw new RpnError("invalid operation (hyperbolic domain error)");
+  return Decimal.atanh(x);
+});
+unary(
+  ["ln"],
+  (x) => {
+    if (x.lte(0)) throw new RpnError("invalid operation (logarithm domain error)");
+    return Decimal.ln(x);
+  },
+  "decimal",
+);
+unary(["log"], (x) => {
+  if (x.lte(0)) throw new RpnError("invalid operation (logarithm domain error)");
+  return Decimal.log10(x);
+});
+unary(["exp"], (x) => Decimal.exp(x), "decimal");
+unary(["10^x", "alog"], (x) => Decimal.pow(10, x), "decimal");
+unary(["abs"], (x) => x.abs());
+unary(["int"], (x) => x.trunc());
+unary(["fpart"], (x) => x.minus(x.trunc()));
+unary(["floor"], (x) => x.floor());
+unary(["ceil"], (x) => x.ceil());
+unary(
+  ["1/x"],
+  (x) => {
+    if (x.isZero()) throw new RpnError("invalid operation (divide by zero)");
+    return new Decimal(1).div(x);
+  },
+  "decimal",
+);
+unary([">hms"], decimalToHms);
+unary([">hr"], hmsToDecimal);
+unary([">rad"], (x) => x.times(PI).div(180));
+unary([">deg"], (x) => x.times(180).div(PI));
+unary([">kg"], (x) => x.div(POUNDS_PER_KILOGRAM));
+unary([">lb"], (x) => x.times(POUNDS_PER_KILOGRAM));
+unary([">c"], (x) => x.minus(32).times(5).div(9));
+unary([">f"], (x) => x.times(9).div(5).plus(32));
+unary([">cm"], (x) => x.times(CENTIMETERS_PER_INCH));
+unary([">in"], (x) => x.div(CENTIMETERS_PER_INCH));
+unary([">l"], (x) => x.times(LITERS_PER_GALLON));
+unary([">gal"], (x) => x.div(LITERS_PER_GALLON));
+
+export function applyOperation(calc: CalculatorMachine, token: string): boolean {
+  const operation = handlers.get(token);
+  if (!operation) return false;
+  if (operation.availability === "decimal" && calc.baseMode !== BaseMode.Dec) {
+    throw new RpnError(`${token} is unavailable in ${calc.baseMode} mode`);
+  }
+  operation.handler(calc);
+  return true;
 }
 
 function power(a: Decimal, b: Decimal): Decimal {
