@@ -1,4 +1,4 @@
-import { Decimal } from "./vendor/decimal.js/decimal.mjs";
+import { Decimal } from "./numeric.js";
 import { BaseMode, RpnError, type BinaryOp, type NumberValue } from "./calculator.js";
 
 export const BASE_MIN_INTEGER = new Decimal("-34359738368");

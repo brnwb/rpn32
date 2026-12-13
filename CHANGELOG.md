@@ -6,6 +6,10 @@
 
 - Updated pnpm to 11.17.0 and bumped dev dependencies: oxfmt 0.60.0, oxlint 1.75.0, tsx 4.23.1, vitest 4.1.10, and `@types/node` 24.13.3. Pinned `vite` to 8.1.5 via a workspace override to resolve the esbuild and vite transitive security advisories.
 
+### Fixed
+
+- Changing Decimal settings through returned state or output values no longer affects calculations in the same or other calculator instances.
+
 ## [0.5.1] - 2026-07-22
 
 ### Fixed

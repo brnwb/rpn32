@@ -1,4 +1,4 @@
-import { Decimal } from "./vendor/decimal.js/decimal.mjs";
+import { Decimal } from "./numeric.js";
 import { RpnError, ZERO, type NumberValue } from "./calculator.js";
 
 const FRACTION_NUMBER_TOKEN = /^([+-]?)(?:(\d+)\.(\d+)\.(\d+)|(\d+)\.\.(\d+))$/;

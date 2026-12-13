@@ -1,10 +1,9 @@
-import { Decimal } from "./vendor/decimal.js/decimal.mjs";
+import { Decimal, INTERNAL_PRECISION } from "./numeric.js";
 import { baseBinaryOp, baseDivide, baseModulo } from "./base.js";
 import {
   AngleMode,
   BaseMode,
   CalculatorMachine,
-  INTERNAL_PRECISION,
   PI,
   RpnError,
   type BinaryOp,
@@ -325,7 +324,7 @@ function sqrt(x: Decimal): Decimal {
   if (x.isNegative()) throw new RpnError("invalid operation (imaginary numbers not supported)");
   return x.sqrt();
 }
-function inverseTrig(x: Decimal, op: (x: Decimal.Value) => Decimal): Decimal {
+function inverseTrig(x: Decimal, op: (x: Decimal) => Decimal): Decimal {
   if (x.lt(-1) || x.gt(1))
     throw new RpnError("invalid operation (inverse trigonometry domain error)");
   return op(x);

@@ -7,7 +7,7 @@ import {
   type OutputEvent,
 } from "./calculator.js";
 import { processLine } from "./commands.js";
-import { Decimal } from "./vendor/decimal.js/decimal.mjs";
+import { Decimal } from "./numeric.js";
 
 export interface CalculatorState {
   readonly stack: readonly [NumberValue, NumberValue, NumberValue, NumberValue];
@@ -31,6 +31,10 @@ export class RpnCalculator {
   readonly #machine = new CalculatorMachine();
 
   get state(): CalculatorState {
+    return this.#snapshot(createNumberCloner());
+  }
+
+  #snapshot(cloneNumber: (value: NumberValue) => NumberValue): CalculatorState {
     const machine = this.#machine;
     return {
       stack: machine.stack.map(cloneNumber) as [NumberValue, NumberValue, NumberValue, NumberValue],
@@ -53,9 +57,13 @@ export class RpnCalculator {
     this.#machine.outputs = [];
     try {
       processLine(this.#machine, expression);
-      const outputs = this.#machine.outputs.map(cloneOutput);
+      const cloneNumber = createNumberCloner();
+      const outputs = this.#machine.outputs.map((output): OutputEvent => {
+        if (output.type === "empty-variables") return { type: output.type };
+        return { ...output, value: cloneNumber(output.value) };
+      });
       this.#machine.outputs = [];
-      return { outputs, state: this.state };
+      return { outputs, state: this.#snapshot(cloneNumber) };
     } catch (error) {
       this.#machine.restoreSnapshot(snapshot);
       throw error;
@@ -63,11 +71,12 @@ export class RpnCalculator {
   }
 }
 
-function cloneNumber(value: NumberValue): NumberValue {
-  return new Decimal(value);
-}
-
-function cloneOutput(output: OutputEvent): OutputEvent {
-  if (output.type === "empty-variables") return { type: output.type };
-  return { ...output, value: cloneNumber(output.value) };
+function createNumberCloner() {
+  // Each snapshot gets its own mutable Decimal configuration.
+  const SnapshotDecimal = Decimal.clone();
+  return (value: NumberValue): NumberValue => {
+    const copy = new SnapshotDecimal(value);
+    // decimal.js makes constructor enumerable. Keep it out of snapshot comparisons.
+    return Object.defineProperty(copy, "constructor", { enumerable: false });
+  };
 }

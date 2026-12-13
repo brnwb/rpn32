@@ -1,4 +1,4 @@
-import { Decimal } from "./vendor/decimal.js/decimal.mjs";
+import { Decimal } from "./numeric.js";
 import {
   BaseMode,
   DEFAULT_FRACTION_DENOMINATOR,
@@ -22,6 +22,7 @@ export function formatNumber(
   },
   baseMode: BaseMode = BaseMode.Dec,
 ): string {
+  value = new Decimal(value);
   if (baseMode !== BaseMode.Dec) return formatBaseInteger(value, baseMode);
   if (display.fraction.enabled) {
     return formatFraction(value, display.fraction.maxDenominator);

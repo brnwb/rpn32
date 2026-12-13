@@ -100,6 +100,29 @@ describe("RpnCalculator", () => {
     expect(calc.execute("vars").outputs.map((output) => output.type)).toEqual(["variable"]);
   });
 
+  test("public Decimal settings cannot change calculator precision", () => {
+    const first = new PublicRpnCalculator();
+    const second = new PublicRpnCalculator();
+    const { state, outputs } = first.execute("1 3 / sto A show");
+    const show = outputs[0];
+    if (show.type !== "show") throw new Error("expected show output");
+
+    for (const value of [state.lastX, state.stack[3], state.variables.get("a")!, show.value]) {
+      const PublicDecimal = value.constructor as Decimal.Constructor;
+      const precision = PublicDecimal.precision;
+      try {
+        PublicDecimal.set({ precision: 3 });
+        for (const calc of [first, second]) {
+          const x = calc.execute("1 3 /").state.stack[3];
+          expect(x.toString()).toBe("0.333333333333333");
+          expect(x.div(3).toString()).toBe("0.111111111111111");
+        }
+      } finally {
+        PublicDecimal.set({ precision });
+      }
+    }
+  });
+
   test("state snapshots deeply detach mutable containers and settings", () => {
     const calc = new PublicRpnCalculator();
     calc.execute("1 2 fix 3 frac 7 42 sto A");
@@ -498,7 +521,7 @@ describe("RpnCalculator", () => {
 
     processLine(calc, "12345678.1234.9999 15..8192");
 
-    expect(calc.y.eq(d("12345678").plus(d("1234").div(9999)))).toBe(true);
+    expect(calc.y.eq("12345678.1234123")).toBe(true);
     expect(calc.x.eq(d(15).div(8192))).toBe(true);
   });
 
