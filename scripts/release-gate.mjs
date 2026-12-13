@@ -9,7 +9,7 @@ export async function waitForCI(sha, api, pause = sleep) {
         throw new Error(`CI did not pass for ${sha}: ${run.html_url}`);
       }
       const { jobs } = api(`actions/runs/${run.id}/jobs`);
-      for (const name of ["check (22.13.0)", "check (24)"]) {
+      for (const name of ["check (22.13.0)", "check (24)", "check (26)"]) {
         if (!jobs.some((job) => job.name === name && job.conclusion === "success")) {
           throw new Error(`Missing successful CI job: ${name}`);
         }

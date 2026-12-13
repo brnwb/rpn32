@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-node_version="22.13.0"
+node_version="26.15.0"
+node_sha256="8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"
 corepack_version="0.34.5"
 node_dir="$HOME/.local/share/node-v${node_version}-linux-x64"
 node_bin="$node_dir/bin"
 
-# The orb-provided Node.js is older than the minimum required by pnpm 11.
 echo "Ensuring Node.js ${node_version}..."
 if [[ ! -x "$node_bin/node" ]]; then
   archive="$(mktemp --suffix=.tar.xz)"
@@ -14,6 +14,7 @@ if [[ ! -x "$node_bin/node" ]]; then
   curl --fail --location --silent --show-error \
     "https://nodejs.org/dist/v${node_version}/node-v${node_version}-linux-x64.tar.xz" \
     --output "$archive"
+  printf '%s  %s\n' "$node_sha256" "$archive" | sha256sum --check
   mkdir -p "$node_dir"
   tar -xJf "$archive" --strip-components=1 -C "$node_dir"
 fi
@@ -25,11 +26,10 @@ ln -sfn "$node_bin/node" "$HOME/.local/bin/node"
 export PATH="$HOME/.local/bin:$node_bin:$PATH"
 
 echo "Enabling the packageManager-pinned pnpm version..."
-# Node 22.13 ships a Corepack release whose stale signing keys cannot verify
-# current pnpm releases.
+# Node 26 does not bundle Corepack. Install it alongside the selected runtime.
 if [[ ! -x "$node_bin/corepack" ]] || \
   [[ "$("$node_bin/corepack" --version)" != "$corepack_version" ]]; then
-  "$node_bin/npm" install --global --no-audit --no-fund "corepack@$corepack_version"
+  "$node_bin/npm" install --global --prefix "$node_dir" --no-audit --no-fund "corepack@$corepack_version"
 fi
 ln -sfn "$node_bin/corepack" "$HOME/.local/bin/corepack"
 corepack enable pnpm --install-directory "$HOME/.local/bin"
