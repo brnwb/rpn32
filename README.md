@@ -223,6 +223,8 @@ See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 
 ## Development commands
 
+Use Node.js 26 for development. CI checks Node.js 22.13.0, 24, and 26. Both packages still support Node.js 22.13.0 and newer.
+
 ```bash
 pnpm run clean         # remove generated package files
 pnpm run build         # build packages in dependency order
@@ -241,8 +243,8 @@ Fraction display falls back to scientific notation above exponent 499. Fraction 
 
 ## Security and releases
 
-Run `pnpm run audit:security` to check the lockfile and vendored decimal.js against npm advisories. CI runs this on Node 24 and weekly. Keep the required job names in `scripts/release-gate.mjs` aligned with the CI matrix and GitHub rules.
+Run `pnpm run audit:security` to check the lockfile and vendored decimal.js against npm advisories. CI runs this on Node 26 and weekly. Keep the required job names in `scripts/release-gate.mjs` aligned with the CI matrix and GitHub rules.
 
-From a clean, up-to-date `main`, with npm and GitHub CLI authenticated, rehearse with `node scripts/release.mjs patch --dry-run`. To publish, the owner runs `node scripts/release.mjs patch --yes`. This pushes the version commit to main, waits up to 15 minutes for both GitHub CI jobs on that commit, rechecks main, publishes the packages, then tags the verified commit. Other contributors must use pull requests.
+From a clean, up-to-date `main`, with npm and GitHub CLI authenticated, rehearse with `node scripts/release.mjs patch --dry-run`. To publish, the owner runs `node scripts/release.mjs patch --yes`. This pushes the version commit to main, waits up to 15 minutes for all three GitHub CI jobs on that commit, rechecks main, publishes the packages, then tags the verified commit. Other contributors must use pull requests.
 
 If interrupted, inspect the remote commit, CI, tags and both npm versions before retrying. If the prepared commit is on main with no tag and neither package published, resume with the exact version, for example `node scripts/release.mjs 0.5.3 --yes`. If only one package published, verify its contents and publish only the missing package from the same checked commit. If both published, verify both downloads and push only the missing version tag for that commit. Never move an existing release tag.

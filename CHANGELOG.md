@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Adopted Node.js 26 for development, agent setup, and security audits. CI and release checks cover Node.js 22.13.0, 24, and 26.
+
 ### Security
 
 - Updated development dependencies and added weekly checks for dependency advisories, including the vendored decimal.js library.
