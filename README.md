@@ -224,6 +224,9 @@ See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 ## Development commands
 
 ```bash
+pnpm run clean         # remove generated package files
+pnpm run build         # build packages in dependency order
+pnpm run test          # build packages and run all tests
 pnpm run format        # format with oxfmt
 pnpm run format:check  # check formatting with oxfmt
 pnpm run lint          # lint with oxlint

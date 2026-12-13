@@ -7,7 +7,7 @@
 ## Packages
 
 - `packages/core`: reusable calculator engine. No Node terminal/readline APIs here.
-- `packages/cli`: Node readline CLI published as `@brnwb/rpn32`. Depends on `@brnwb/rpn32-core`.
+- `packages/cli`: Node readline CLI published as `@brnwb/rpn32-cli`. Depends on `@brnwb/rpn32-core`.
 
 ## Commands
 
@@ -18,7 +18,7 @@ Run from the repository root:
 - `pnpm run format`: format with oxfmt
 - `pnpm run format:check`: check formatting with oxfmt
 - `pnpm run lint`: lint with oxlint
-- `pnpm run test`: run tests
+- `pnpm run test`: build all packages and run tests
 - `pnpm run check`: format check, lint, build, and test
 
 ## Guidelines

@@ -2,6 +2,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 
+import workspace from "../../../package.json" with { type: "json" };
+
 const execFileAsync = promisify(execFile);
 
 describe("rpn32 CLI", () => {
@@ -26,7 +28,7 @@ describe("rpn32 CLI", () => {
       flag,
     ]);
 
-    expect(stdout).toBe("0.5.1\n");
+    expect(stdout).toBe(`${workspace.version}\n`);
     expect(stderr).toBe("");
   });
 

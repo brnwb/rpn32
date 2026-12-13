@@ -31,12 +31,7 @@ const YES = options.has("--yes");
 const BUMP_TYPES = new Set(["major", "minor", "patch"]);
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 const PACKAGE_JSONS = ["package.json", "packages/core/package.json", "packages/cli/package.json"];
-const RELEASE_EDITED_FILES = [
-  ...PACKAGE_JSONS,
-  "CHANGELOG.md",
-  "packages/cli/test/cli.test.ts",
-  "pnpm-lock.yaml",
-];
+const RELEASE_EDITED_FILES = [...PACKAGE_JSONS, "CHANGELOG.md", "pnpm-lock.yaml"];
 
 for (const option of options) {
   if (option !== "--dry-run" && option !== "--yes") {
@@ -71,20 +66,16 @@ function printUsage() {
   console.error("Usage: node scripts/release.mjs <major|minor|patch|x.y.z> <--dry-run|--yes>");
 }
 
-function run(cmd, options = {}) {
+function run(cmd, { capture = false } = {}) {
   console.log(`$ ${cmd}`);
   try {
     return execSync(cmd, {
       encoding: "utf-8",
-      stdio: options.silent ? "pipe" : "inherit",
-      ...options,
+      stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
     });
   } catch {
-    if (!options.ignoreError) {
-      console.error(`Command failed: ${cmd}`);
-      process.exit(1);
-    }
-    return null;
+    console.error(`Command failed: ${cmd}`);
+    process.exit(1);
   }
 }
 
@@ -109,23 +100,6 @@ function compareVersions(a, b) {
 
 function shellQuote(value) {
   return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
-function stageChangedFiles() {
-  const output = run("git ls-files -m -o -d --exclude-standard", { silent: true });
-  const paths = [
-    ...new Set(
-      (output || "")
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean),
-    ),
-  ];
-  if (paths.length === 0) {
-    return;
-  }
-
-  run(`git add -- ${paths.map(shellQuote).join(" ")}`);
 }
 
 function restoreReleaseFiles() {
@@ -190,27 +164,13 @@ function addUnreleasedSection() {
   writeFileSync("CHANGELOG.md", updated);
 }
 
-function updateCliVersionTest(fromVersion, toVersion) {
-  const path = "packages/cli/test/cli.test.ts";
-  const content = readFileSync(path, "utf-8");
-  const previous = `expect(stdout).toBe("${fromVersion}\\n");`;
-  const next = `expect(stdout).toBe("${toVersion}\\n");`;
-
-  if (!content.includes(previous)) {
-    console.error(`Error: could not find CLI version test expectation for ${fromVersion}.`);
-    process.exit(1);
-  }
-
-  writeFileSync(path, content.replace(previous, next));
-}
-
 // Main flow
 console.log("\n=== Release Script ===\n");
 console.log(DRY_RUN ? "Mode: dry run\n" : "Mode: publish\n");
 
 // 1. Check for uncommitted changes
 console.log("Checking for uncommitted changes...");
-const status = run("git status --porcelain", { silent: true });
+const status = run("git status --porcelain", { capture: true });
 if (status?.trim()) {
   console.error("Error: Uncommitted changes detected. Commit or stash first.");
   console.error(status);
@@ -219,15 +179,15 @@ if (status?.trim()) {
 console.log("  Working directory clean\n");
 
 console.log("Checking branch...");
-const branch = run("git branch --show-current", { silent: true }).trim();
+const branch = run("git branch --show-current", { capture: true }).trim();
 if (branch !== "main") {
   console.error(`Error: release must run from main. Current branch: ${branch || "detached HEAD"}.`);
   process.exit(1);
 }
 run("git fetch origin main");
 if (
-  run("git rev-parse HEAD", { silent: true }).trim() !==
-  run("git rev-parse origin/main", { silent: true }).trim()
+  run("git rev-parse HEAD", { capture: true }).trim() !==
+  run("git rev-parse origin/main", { capture: true }).trim()
 ) {
   console.error("Error: local main is not up to date with origin/main. Run git pull first.");
   process.exit(1);
@@ -239,22 +199,17 @@ run("pnpm whoami");
 console.log();
 
 // 2. Bump or set version
-const currentVersion = getVersion();
 const version = bumpOrSetVersion(RELEASE_TARGET);
 const tag = `v${version}`;
-if (run(`git tag --list ${shellQuote(tag)}`, { silent: true }).trim()) {
+if (run(`git tag --list ${shellQuote(tag)}`, { capture: true }).trim()) {
   console.error(`Error: tag ${tag} already exists.`);
   process.exit(1);
 }
 console.log(`  New version: ${version}\n`);
 
-// 3. Update changelog and version test
+// 3. Update changelog
 console.log("Updating CHANGELOG.md...");
 updateChangelogForRelease(version);
-console.log();
-
-console.log("Updating CLI version test...");
-updateCliVersionTest(currentVersion, version);
 console.log();
 
 console.log("Validating release...");
@@ -272,7 +227,7 @@ if (DRY_RUN) {
 
 // 4. Commit and tag
 console.log("Committing and tagging...");
-stageChangedFiles();
+run(`git add -- ${RELEASE_EDITED_FILES.map(shellQuote).join(" ")}`);
 run(`git commit -m ${shellQuote(`Release ${version}`)}`);
 run(`git tag ${shellQuote(tag)}`);
 console.log();
@@ -289,7 +244,7 @@ console.log();
 
 // 7. Commit
 console.log("Committing changelog updates...");
-stageChangedFiles();
+run("git add -- CHANGELOG.md");
 run('git commit -m "Add Unreleased section for next cycle"');
 console.log();
 
