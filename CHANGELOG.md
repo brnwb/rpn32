@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.5.3] - 2026-12-13
+
 ### Changed
 
 - Adopted Node.js 26 for development, agent setup, and security audits. CI and release checks cover Node.js 22.13.0, 24, and 26.
