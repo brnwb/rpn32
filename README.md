@@ -223,7 +223,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 
 ## Development commands
 
-Use Node.js 26 for development. CI checks Node.js 22.13.0, 24, and 26. Both packages still support Node.js 22.13.0 and newer.
+Use Node.js 26.15.1 or later in the 26.x line for development. CI checks Node.js 22.13.0, 24, and 26. Both packages support Node.js 22.13.0 and newer, excluding 26.0.0 through 26.15.0 due to [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
 
 ```bash
 pnpm run clean         # remove generated package files
