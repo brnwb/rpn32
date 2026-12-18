@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.5.4] - 2026-12-18
+
 ### Security
 
 - Require Node.js 26.15.1 or later on the 26.x line for both packages, CI, and agent setup to address CVE-2026-143945.
